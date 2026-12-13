@@ -78,4 +78,10 @@ class PartyPositioning : BossComponent
 
         hints.GoalZones.Add(AIHints.GoalSingleTarget(boss.Position, boss.HitboxRadius + actor.HitboxRadius + 3, 0.1f));
     }
+
+    public void Reset()
+    {
+        Boss = null;
+        DesiredPosition = null;
+    }
 }

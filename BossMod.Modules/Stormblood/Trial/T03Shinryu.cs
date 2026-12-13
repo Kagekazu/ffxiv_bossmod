@@ -115,24 +115,7 @@ class TidalWave(BossModule module) : Components.KnockbackFromCastTarget(module, 
     }
 }
 class Levinbolt(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Levinbolt, AID.Levinbolt, 5, 6);
-class Paralysis(BossModule module) : BossComponent(module)
-{
-    public override void AddHints(int slot, Actor actor, TextHints hints)
-    {
-        if (!actor.Class.CanEsuna())
-            return;
-        foreach (var member in Raid.WithoutSlot())
-            if (!member.IsDead && member.FindStatus(SID.Paralysis) != null && member.PendingDispels.Count == 0)
-                hints.Add($"Cleanse {member.Name}!");
-    }
-
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        foreach (var (partySlot, member) in Raid.WithSlot())
-            if (!member.IsDead && member.FindStatus(SID.Paralysis) != null)
-                hints.ShouldCleanse.Set(partySlot);
-    }
-}
+class Paralysis(BossModule module) : Components.CleanseHint(module, (uint)SID.Paralysis);
 class EarthBreathBait(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeCone(60, 30.Degrees()), (uint)IconID.EarthBreath, AID.EarthBreathAOE);
 class EarthBreathAOE(BossModule module) : Components.StandardAOEs(module, AID.EarthBreathAOE, new AOEShapeCone(60, 30.Degrees()));
 class IcicleAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.Icicle]);
@@ -305,7 +288,7 @@ class TailSlapArena(BossModule module) : BossComponent(module)
     private static readonly ArenaBoundsSquare Phase3Base = new(30);
     private PolygonClipper.Operand _arena = new([.. CurveApprox.Rect(new WDir(0, 1), 30, 30)]);
 
-    public override void OnActorEAnim(Actor actor, uint state)
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
         if (state != 0x00400080u || actor.OID != (uint)OID.Platform || actor.Position.AlmostEqual(default, 1f))
             return;

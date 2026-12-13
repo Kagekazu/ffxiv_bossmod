@@ -8,6 +8,7 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using System.Collections.Concurrent;
+using System.IO;
 
 namespace BossMod;
 
@@ -46,7 +47,7 @@ public sealed class Service
 
     public static Lumina.GameData LuminaGameData = null!;
     public static Lumina.Excel.ExcelSheet<T> LuminaSheet<T>() where T : struct, Lumina.Excel.IExcelRow<T> => LuminaGameData.GetExcelSheet<T>()!;
-    public static T? LuminaRow<T>(uint row) where T : struct, Lumina.Excel.IExcelRow<T> => LuminaSheet<T>().GetRowOrDefault(row);
+    public static T? LuminaRow<T>(uint row) where T : struct, Lumina.Excel.IExcelRow<T> => LuminaGameData.GetExcelSheet<T>()?.GetRowOrDefault(row);
     public static ConcurrentDictionary<Lumina.Text.ReadOnly.ReadOnlySeString, Lumina.Text.ReadOnly.ReadOnlySeString> LuminaRSV = []; // TODO: reconsider
 
     public static IWindowSystem WindowSystem = null!;
@@ -56,6 +57,7 @@ public sealed class Service
     public static GaugeVisualizer GaugeVisualizer = null!;
     public static ICamera Camera = null!;
     public static IShadowcast Shadowcast = null!;
+    public static DirectoryInfo BitmapDirectory = null!;
 #pragma warning restore CA2211
 
     //public static SharpDX.Direct3D11.Device? Device = null;

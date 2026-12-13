@@ -343,9 +343,11 @@ public sealed class ReplayParserLog : IDisposable
             [new("EANM"u8)] = ParseActorEventObjectAnimation,
             [new("PATE"u8)] = ParseActorPlayActionTimelineEvent,
             [new("PATS"u8)] = ParseActorPlayActionTimelineSync,
+            [new("AMAF"u8)] = ParseActorModeAttributeFlags,
             [new("NYEL"u8)] = ParseActorEventNpcYell,
             [new("OPNT"u8)] = ParseActorEventOpenTreasure,
             [new("AVIS"u8)] = ParseActorVisibility,
+            [new("ARND"u8)] = ParseActorRenderFlags,
             [new("PAR "u8)] = ParsePartyModify,
             [new("PAR+"u8)] = ParsePartyModify, // legacy (up to v3)
             [new("PAR-"u8)] = ParsePartyLeave, // legacy (up to v3)
@@ -379,6 +381,7 @@ public sealed class ReplayParserLog : IDisposable
             [new("HATE"u8)] = ParseClientHateInfo,
             [new("CLPR"u8)] = ParseClientProcTimers,
             [new("INVT"u8)] = ParseClientInventory,
+            [new("BALL"u8)] = ParseClientBallista,
             [new("FLOS"u8)] = ParseClientFailedLoS,
             [new("DDPG"u8)] = ParseDeepDungeonProgress,
             [new("DDMP"u8)] = ParseDeepDungeonMap,
@@ -520,6 +523,7 @@ public sealed class ReplayParserLog : IDisposable
     private ClientState.OpProcTimersChange ParseClientProcTimers() => new([_input.ReadFloat(), _input.ReadFloat(), _input.ReadFloat(), _input.ReadFloat()]);
 
     private ClientState.OpInventoryChange ParseClientInventory() => new(_input.ReadUInt(false), _input.ReadUInt(false));
+    private ClientState.OpBallistaModeChange ParseClientBallista() => new(_input.ReadBool());
     private ClientState.OpActionFailedLoS ParseClientFailedLoS() => new(_input.ReadUInt(false), _input.ReadActorID());
 
     private WaymarkState.OpWaymarkChange ParseWaymarkChange(bool set)
@@ -694,8 +698,8 @@ public sealed class ReplayParserLog : IDisposable
     private ActorState.OpIncomingEffect ParseActorIncomingEffect(bool add) => new(_input.ReadActorID(), _input.ReadInt(), add ? new(_input.ReadUInt(false), _input.ReadInt(), _input.ReadActorID(), _input.ReadAction(), _input.ReadActionEffects()) : default);
     private ActorState.OpIcon ParseActorIcon() => new(_input.ReadActorID(), _input.ReadUInt(false), _version >= 22 ? _input.ReadActorID() : 0);
     private ActorState.OpVFX ParseActorVFX() => new(_input.ReadActorID(), _input.ReadUInt(false), _input.ReadActorID());
-    private ActorState.OpEventObjectStateChange ParseActorEventObjectStateChange() => new(_input.ReadActorID(), _input.ReadUShort(true));
-    private ActorState.OpEventObjectAnimation ParseActorEventObjectAnimation() => new(_input.ReadActorID(), _input.ReadUShort(true), _input.ReadUShort(true));
+    private ActorState.OpTimelineStateChange ParseActorEventObjectStateChange() => new(_input.ReadActorID(), _input.ReadUShort(true), 0);
+    private ActorState.OpTimelineStateChange ParseActorEventObjectAnimation() => new(_input.ReadActorID(), _input.ReadUShort(true), _input.ReadUShort(true));
     private ActorState.OpPlayActionTimelineEvent ParseActorPlayActionTimelineEvent() => new(_input.ReadActorID(), _input.ReadUShort(true));
     private ActorState.OpPlayActionTimelineSync ParseActorPlayActionTimelineSync()
     {
@@ -706,10 +710,12 @@ public sealed class ReplayParserLog : IDisposable
             actions.Add((_input.ReadActorID(), _input.ReadUShort(true)));
         return new(owner, actions);
     }
+    private ActorState.OpModeAttributeFlags ParseActorModeAttributeFlags() => new(_input.ReadActorID(), _input.ReadUInt(true));
     private ActorState.OpEventNpcYell ParseActorEventNpcYell() => new(_input.ReadActorID(), _input.ReadUShort(false));
     private ActorState.OpEventOpenTreasure ParseActorEventOpenTreasure() => new(_input.ReadActorID());
 
     private ActorState.OpVisibility ParseActorVisibility() => new(_input.ReadActorID(), Visibility.Decode((char)_input.ReadUShort(false)));
+    private ActorState.OpRenderFlags ParseActorRenderFlags() => new(_input.ReadActorID(), _input.ReadULong(true));
     private PartyState.OpModify ParsePartyModify()
     {
         var slot = _input.ReadInt();

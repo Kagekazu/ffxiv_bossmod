@@ -158,7 +158,7 @@ sealed unsafe class WorldStateGameSync(
 
         _inventoryUpdateHook = new(PacketDispatcher.Addresses.HandleInventoryItemUpdatePacket.Value, InventoryItemUpdateDetour);
 
-        _processPlayActionTimelineSyncHook = new("48 8B D1 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 40 53 56", ProcessPlayActionTimelineSyncDetour);
+        _processPlayActionTimelineSyncHook = new("48 8B D1 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 40 53 56", ProcessPlayActionTimelineSyncDetour);
 
         _getActionInRangeOrLoSHook = new(ActionManager.Addresses.GetActionInRangeOrLoS, GetActionInRangeOrLoSDetour);
     }
@@ -361,7 +361,7 @@ sealed unsafe class WorldStateGameSync(
         Vector3? posRaw = obj->Position;
         if (posRaw == posRot.XYZ())
             posRaw = null;
-        float? rotRaw = Utils.ReadField<byte>(obj, 0x3F0) == 1 ? Utils.ReadField<float>(obj, 0x3C0) : null;
+        float? rotRaw = null;
         var hpmp = new ActorHPMP();
         var inCombat = false;
         if (chr != null)
@@ -372,6 +372,9 @@ sealed unsafe class WorldStateGameSync(
             hpmp.CurMP = chr->Mana;
             hpmp.MaxMP = chr->MaxMana;
             inCombat = chr->InCombat;
+            var chr_ = (CharacterEx*)chr;
+            if (chr_->RotationIsInterpolated)
+                rotRaw = chr_->RotationRaw;
         }
         var targetable = obj->GetIsTargetable();
         var friendly = chr == null || ActionManager.ClassifyTarget(chr) != ActionManager.TargetCategory.Enemy;
@@ -385,6 +388,8 @@ sealed unsafe class WorldStateGameSync(
         var forayInfoPtr = chr != null ? chr->GetForayInfo() : null;
         var forayInfo = forayInfoPtr == null ? default : new ActorForayInfo(forayInfoPtr->Level, forayInfoPtr->Element);
         var isOpenTreasure = obj->ObjectKind == ObjectKind.Treasure && ((Treasure*)obj)->Flags.HasFlag(Treasure.TreasureFlags.Opened);
+        var sharedTimelineState = obj->ObjectKind == ObjectKind.EventObj ? ((EventObject*)obj)->SharedTimelineState : (ushort)0;
+        var renderFlags = (ulong)obj->RenderFlags;
 
         var visibility = targetable ? DetermineVisibility(obj) : Visibility.Unknown;
 
@@ -441,8 +446,15 @@ sealed unsafe class WorldStateGameSync(
             ws.Execute(new ActorState.OpEventOpenTreasure(act.InstanceID));
         if (act.Visibility != visibility)
             ws.Execute(new ActorState.OpVisibility(act.InstanceID, visibility));
+        if (act.RenderFlags != renderFlags)
+            ws.Execute(new ActorState.OpRenderFlags(act.InstanceID, renderFlags));
 
+        // EObjAnim is applied here
         DispatchActorEvents(act.InstanceID);
+
+        // timeline state can also be changed by EObjSetState actorcontrol (or it can be >1 on spawn)
+        if (act.TimelineState != sharedTimelineState)
+            ws.Execute(new ActorState.OpTimelineStateChange(act.InstanceID, sharedTimelineState, 0));
 
         var castInfo = chr != null ? chr->GetCastInfo() : null;
         if (castInfo != null)
@@ -805,6 +817,10 @@ sealed unsafe class WorldStateGameSync(
         if (isFlying != ws.Client.Flying)
             ws.Execute(new ClientState.OpFlyingChange(isFlying));
 
+        var isBallista = condition[ConditionFlag.OperatingSiegeMachine];
+        if (isBallista != ws.Client.BallistaMode)
+            ws.Execute(new ClientState.OpBallistaModeChange(isBallista));
+
         Span<Cooldown> cooldowns = stackalloc Cooldown[ws.Client.Cooldowns.Length];
         amex.GetCooldowns(cooldowns);
         if (!MemoryExtensions.SequenceEqual(ws.Client.Cooldowns.AsSpan(), cooldowns))
@@ -1124,15 +1140,14 @@ sealed unsafe class WorldStateGameSync(
                 // note: this seems to clear tether only if existing matches p2
                 _actorOps.GetOrAdd(actorID).Add(new ActorState.OpTether(actorID, default));
                 break;
-            case Network.ServerIPC.ActorControlCategory.EObjSetState:
-                // p2 is unused (seems to be director id?), p3==1 means housing (?) item instead of event obj, p4 is housing item id
-                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpEventObjectStateChange(actorID, (ushort)p1));
-                break;
             case Network.ServerIPC.ActorControlCategory.EObjAnimation:
-                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpEventObjectAnimation(actorID, (ushort)p1, (ushort)p2));
+                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpTimelineStateChange(actorID, (ushort)p1, (ushort)p2));
                 break;
             case Network.ServerIPC.ActorControlCategory.PlayActionTimeline:
                 _actorOps.GetOrAdd(actorID).Add(new ActorState.OpPlayActionTimelineEvent(actorID, (ushort)p1));
+                break;
+            case Network.ServerIPC.ActorControlCategory.ModeAttributeFlags:
+                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpModeAttributeFlags(actorID, p3));
                 break;
             case Network.ServerIPC.ActorControlCategory.ActionRejected:
                 _globalOps.Add(new ClientState.OpActionReject(new(new((ActionType)p2, p3), p6, p4 * 0.01f, p5 * 0.01f, p1)));

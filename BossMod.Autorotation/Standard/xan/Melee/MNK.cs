@@ -337,6 +337,9 @@ public sealed class MNK(RotationModuleManager manager, Actor player) : Attackxan
         BrotherhoodLeft = StatusLeft(SID.Brotherhood);
         var (currentBlitz, currentBlitzIsTargeted) = GetCurrentBlitz();
 
+        if (EarthsReplyLeft > 0 && !CanFitGCD(EarthsReplyLeft, 2))
+            PushOGCD(AID.EarthsReply, Player);
+
         NumAOETargets = NumMeleeAOETargets(strategy);
 
         if (BlitzLeft > GCD)
@@ -428,7 +431,7 @@ public sealed class MNK(RotationModuleManager manager, Actor player) : Attackxan
             case OffensiveStrategy.Automatic:
                 var shouldUse = EffectiveDowntimeIn > 0 && !CanFitGCD(EffectiveDowntimeIn, 1);
 
-                if (Hints.ImminentSpecialMode.mode == SpecialMode.Pyretic)
+                if (Hints.ImminentSpecialMode.mode.HasFlag(SpecialMode.NoActions))
                 {
                     var pyreticDeadline = (float)Math.Max(0, (Hints.ImminentSpecialMode.activation - World.CurrentTime).TotalSeconds);
                     shouldUse |= pyreticDeadline > 0 && !CanFitGCD(pyreticDeadline, 1);

@@ -1,3 +1,4 @@
+using Autofac.Features.AttributeFilters;
 using BossMod.Autorotation;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -44,19 +45,21 @@ public sealed partial class ConfigUI : IDisposable
     private readonly List<List<string>> _filterNodes = [];
     private readonly EventSubscriptions _subscriptions;
 
-    public ConfigUI(WorldState ws, DirectoryInfo? replayDir, RotationDatabase? rotationDB)
+    public ConfigUI(WorldState ws, [KeyFilter(Keys.ReplayDirectory)] DirectoryInfo replayDir, RotationDatabase rotationDB, IEnumerable<ActionTweaks.CustomCombos.CustomComboTab> combosTab)
     {
         _root = Service.Config;
         _ws = ws;
         _about = new(replayDir);
-        _mv = new(rotationDB?.Plans, ws);
-        _presets = rotationDB != null ? new(rotationDB) : null;
+        _mv = new(rotationDB.Plans, ws);
+        _presets = new(rotationDB);
         _rotationDB = rotationDB;
 
         _tabs.Add("About", _about.Draw);
         _tabs.Add("Settings", DrawSettings);
         _tabs.Add("Supported Bosses", () => _mv.Draw(_tree, _ws));
         _tabs.Add("Autorotation Presets", () => _presets?.Draw());
+        foreach (var t in combosTab)
+            _tabs.Add(ActionTweaks.CustomCombos.CustomComboTab.Name, t.Draw, () => t.Visible);
 
         _subscriptions = new(BossModuleRegistry.Modified.ExecuteAndSubscribe(RebuildTree));
     }

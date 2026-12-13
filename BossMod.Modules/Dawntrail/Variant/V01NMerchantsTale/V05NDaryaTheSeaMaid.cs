@@ -238,7 +238,7 @@ class SunkenTreasure(BossModule module) : Components.GenericAOEs(module)
             _brokenOrbs.RemoveAll(x => x.orb == actor);
         }
     }
-    public override void OnActorEAnim(Actor actor, uint state)
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
         if ((OID)actor.OID is OID.TreasureOrb)
         {
@@ -293,7 +293,7 @@ class NearFarTide(BossModule module) : Components.GenericAOEs(module)
         }
     }
 }
-class SirenSphere(BossModule module) : Components.Voidzone(module, 2.5f, OID.SirenSphere, null, 15)
+class SirenSphere(BossModule module) : Components.Voidzone(module, 2.5f, OID.SirenSphere, null, moveHintLength: 15)
 {
     public override void OnActorCreated(Actor actor)
     {
