@@ -1,5 +1,6 @@
 ﻿using Autofac;
 using BossMod.Autorotation;
+using BossMod.Services;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
@@ -36,6 +37,8 @@ class ReplayDetailsWindow : UIWindow
     private BossModule.DebugOptions _moduleDebug = new();
     private UIWindow? _modulePopout;
     private GenericDrawModule? _debugModule;
+    private readonly EventSubscriptions _subscriptions;
+    bool _drawPaused;
 
     private readonly UITree _pfTree = new();
     private AIHintsVisualizer? _pfVisu;
@@ -60,6 +63,16 @@ class ReplayDetailsWindow : UIWindow
         Player.AdvanceTo(_curTime, UpdateWorld);
         _events = new(data, MoveTo, _parentScope.Resolve<RotationDatabase>().Plans, this);
         _analysis = new([data]);
+        _subscriptions = new(
+            _parentScope.Resolve<ModulePackService>().BeforeModified.Subscribe(() => _drawPaused = true),
+            _parentScope.Resolve<ModulePackService>().Modified.Subscribe(() =>
+            {
+                var ts = Player.WorldState.CurrentTime;
+                MoveTo(_first); // recreate player state
+                MoveTo(ts);
+                _drawPaused = false;
+            })
+        );
     }
 
     protected override void Dispose(bool disposing)
@@ -68,11 +81,18 @@ class ReplayDetailsWindow : UIWindow
         _debugModule?.Dispose();
         _analysis.Dispose();
         _playerScope.Dispose();
+        _subscriptions.Dispose();
         base.Dispose(disposing);
     }
 
     public override void Draw()
     {
+        if (_drawPaused)
+        {
+            ImGui.Text("Reloading modules...");
+            return;
+        }
+
         var curFrame = DateTime.Now;
         if (_playSpeed > 0)
             MoveTo(_curTime + (curFrame - _prevFrame) * _playSpeed);
@@ -601,7 +621,7 @@ class ReplayDetailsWindow : UIWindow
         _debugModule ??= new(new(
             Bmm.WorldState,
             new Actor(1, 0xFFFFFFFF, -1, 0, "", 0, ActorType.None, Class.None, 0, new()),
-            (BossModuleRegistry.Info)Activator.CreateInstance(typeof(BossModuleRegistry.Info), BindingFlags.NonPublic | BindingFlags.Instance, null, [typeof(GenericDrawModule), typeof(GenericDrawModuleState)], null)!
+            (BossModuleRegistry.Info)Activator.CreateInstance(typeof(BossModuleRegistry.Info), BindingFlags.NonPublic | BindingFlags.Instance, null, [typeof(GenericDrawModule), typeof(GenericDrawModuleStates)], null)!
         ));
         _debugModule?.Update();
     }
@@ -674,9 +694,9 @@ class ReplayDetailsWindow : UIWindow
     }
 }
 
-class GenericDrawModuleState : StateMachineBuilder
+class GenericDrawModuleStates : StateMachineBuilder
 {
-    public GenericDrawModuleState(BossModule module) : base(module)
+    public GenericDrawModuleStates(BossModule module) : base(module)
     {
         TrivialPhase().Raw.Update = () => false;
     }

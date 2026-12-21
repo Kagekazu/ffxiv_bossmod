@@ -26,9 +26,7 @@ public class GenericTowers(BossModule module, Enum? aid = default, AIHints.Predi
     // default tower styling
     public static void DrawTower(MiniArena arena, WPos pos, float radius, bool safe)
     {
-        if (arena.Config.ShowOutlinesAndShadows)
-            arena.AddCircle(pos, radius, 0xFF000000, 3);
-        arena.AddCircle(pos, radius, safe ? ArenaColor.Safe : ArenaColor.Danger, 2);
+        arena.AddCircleWithShadow(pos, radius, safe ? ArenaColor.Safe : ArenaColor.Danger, 2);
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
@@ -98,7 +96,7 @@ public class GenericTowers(BossModule module, Enum? aid = default, AIHints.Predi
         if (zones.Count > 0)
         {
             var zoneUnion = ShapeDistance.Union(zones);
-            hints.AddForbiddenZone(haveTowersToSoak ? p => -zoneUnion(p) : zoneUnion, firstActivation);
+            hints.AddForbiddenZone(zoneUnion.Inverted(haveTowersToSoak), firstActivation);
         }
         if (forbiddenZones.Count > 0)
         {

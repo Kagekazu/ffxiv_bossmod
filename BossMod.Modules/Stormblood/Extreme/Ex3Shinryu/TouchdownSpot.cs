@@ -5,13 +5,20 @@ class TouchdownSpot(BossModule module) : BossComponent(module)
     private static readonly WPos _spot = new(0, -28);
     public bool Done { get; private set; }
 
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.Touchdown)
+            Active = true;
+    }
+
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if ((AID)spell.Action.ID == AID.Touchdown)
             Done = true;
     }
 
-    private bool Active => !Done && Arena.Center == default;
+    // not before the broken floor drops, the path north can cross holes
+    private bool Active { get => !Done && Arena.Center == default && (field || Module.FindComponent<ArenaChanges>()?.FloorDropped == true); set; }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {

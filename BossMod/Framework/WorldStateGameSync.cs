@@ -216,6 +216,31 @@ sealed unsafe class WorldStateGameSync(
             ws.Execute(new WorldState.OpZoneChange((ushort)clientState.TerritoryType, GameMain.Instance()->CurrentContentFinderConditionId));
         }
 
+        WorldState.ContentFinderFlags flags = default;
+        if (ws.CurrentCFCID != 0)
+        {
+            var cd = EventFramework.Instance()->GetContentDirector();
+
+            var queue = ContentsFinder.Instance()->QueueInfo;
+            if (queue.PoppedContentIsUnrestrictedParty)
+                flags |= WorldState.ContentFinderFlags.Unrestricted;
+            if (queue.PoppedContentIsMinimalIL)
+                flags |= WorldState.ContentFinderFlags.MinLevel;
+            if (queue.PoppedContentIsSilenceEcho)
+                flags |= WorldState.ContentFinderFlags.SilenceEcho;
+            if (queue.PoppedContentIsExplorerMode)
+                flags |= WorldState.ContentFinderFlags.ExplorerMode;
+            if (queue.PoppedContentIsLevelSync)
+                flags |= WorldState.ContentFinderFlags.LevelSync;
+            if (queue.PoppedContentIsLimitedLeveling)
+                flags |= WorldState.ContentFinderFlags.LimitedLevelingRoulette;
+        }
+        else
+            flags = default;
+
+        if (flags != ws.CurrentContentFlags)
+            ws.Execute(new WorldState.OpContentFlagsChange(flags));
+
         var isPVP = GameMain.IsInPvPArea();
         if (ws.IsPvPArea != isPVP)
             ws.Execute(new WorldState.OpPvPArea(isPVP));
@@ -501,7 +526,8 @@ sealed unsafe class WorldStateGameSync(
             {
                 ref var eff = ref aeh->IncomingEffects[i];
                 ref var prev = ref act.IncomingEffects[i];
-                if ((prev.GlobalSequence, prev.TargetIndex) != (eff.GlobalSequence != 0 ? (eff.GlobalSequence, eff.TargetIndex) : (0, 0)))
+                (uint, int) cur = eff.GlobalSequence != 0 ? (eff.GlobalSequence, eff.TargetIndex) : (0, 0);
+                if ((prev.GlobalSequence, prev.TargetIndex) != cur)
                 {
                     var effects = new ActionEffects();
                     for (var j = 0; j < ActionEffects.MaxCount; ++j)
